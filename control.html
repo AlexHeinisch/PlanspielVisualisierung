@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Planspiel — Spielleiter-Steuerung</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="control">
+
+  <header class="control-header">
+    <h1>⚙ SPIELLEITER-STEUERUNG — MOS EISLEY</h1>
+    <a href="display.html" target="_blank" class="display-link">📺 Anzeigescreen öffnen ↗</a>
+  </header>
+
+  <nav class="tabs">
+    <button class="tab-btn" data-tab="ressourcen">Ressourcen</button>
+    <button class="tab-btn" data-tab="organisationen">Kriminelle Org.</button>
+    <button class="tab-btn" data-tab="einstellungen">Einstellungen</button>
+  </nav>
+
+  <!-- ── Tab: Ressourcen ─────────────────────────────────────── -->
+  <div class="tab-inhalt" id="tab-ressourcen">
+
+    <div id="ressourcen-liste"></div>
+
+    <!-- Neue Ressource hinzufügen -->
+    <div class="neu-box">
+      <div class="neu-box-titel">+ NEUE RESSOURCE</div>
+      <div class="zeile">
+        <label>Name:</label>
+        <input type="text" id="neue-ressource-name" placeholder="z.B. Spice, Energie-Zellen …" style="flex:1;min-width:140px;">
+        <label style="min-width:auto;">Startwert:</label>
+        <input type="number" id="neue-ressource-wert" value="100" min="0" style="width:80px;">
+        <span class="einheit">Cr</span>
+        <button class="btn btn-gruen" onclick="ressourceHinzufuegenUI()">Hinzufügen</button>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ── Tab: Organisationen ─────────────────────────────────── -->
+  <div class="tab-inhalt" id="tab-organisationen">
+
+    <div style="color:var(--text-dim);font-size:0.8rem;margin-bottom:12px;letter-spacing:0.5px;">
+      Die vier Organisationen sind voreingestellt. Namen, Farben und Logos können jederzeit geändert werden.
+    </div>
+
+    <div id="org-liste"></div>
+
+  </div>
+
+  <!-- ── Tab: Einstellungen ──────────────────────────────────── -->
+  <div class="tab-inhalt" id="tab-einstellungen">
+
+    <div class="karte">
+      <div class="einst-section-titel">DIAGRAMM-EINSTELLUNGEN</div>
+
+      <div class="einst-zeile">
+        <label>Angezeigter Zeitraum im Ressourcendiagramm:</label>
+        <input type="number" id="diagramm-fenster" value="60" min="1" max="480" style="width:75px;">
+        <span class="einheit">Minuten</span>
+        <button class="btn btn-gold" onclick="diagrammFensterAendern()">Übernehmen</button>
+      </div>
+    </div>
+
+    <div class="karte" style="margin-top:10px;">
+      <div class="einst-section-titel">SPIELSTAND</div>
+
+      <div class="einst-zeile">
+        <label>Alle Daten zurücksetzen (Ressourcen, Verläufe, laufende Übergänge).<br>
+          <span style="color:var(--text-dim);font-size:0.78rem;">Organisationen werden auf Standardwerte zurückgesetzt.</span>
+        </label>
+        <button class="btn btn-rot" onclick="spielstandReset()">Zurücksetzen</button>
+      </div>
+    </div>
+
+    <div class="karte" style="margin-top:10px;">
+      <div class="einst-section-titel">LINKS</div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        <a href="display.html" target="_blank" class="btn btn-blau">📺 Anzeigescreen</a>
+      </div>
+      <div style="margin-top:12px;color:var(--text-dim);font-size:0.78rem;line-height:1.6;">
+        Beide Fenster können gleichzeitig auf demselben Gerät geöffnet sein.<br>
+        Änderungen werden automatisch in Echtzeit übertragen.
+      </div>
+    </div>
+
+  </div>
+
+  <script src="js/state.js"></script>
+  <script src="js/control.js"></script>
+</body>
+</html>

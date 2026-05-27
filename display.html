@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mos Eisley — Marktplatz</title>
+  <link rel="stylesheet" href="css/style.css">
+  <!-- Chart.js + date-fns Adapter -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns@3.0.0/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
+</head>
+<body class="display">
+
+  <header class="display-header">
+    <div style="text-align:center;min-width:120px">
+      <div style="font-size:1.2rem;color:var(--gold);letter-spacing:2px;">⚡ CREDITS ⚡</div>
+    </div>
+
+    <div style="text-align:center">
+      <h1>MOS EISLEY</h1>
+      <div class="display-untertitel">GALAKTISCHER MARKTPLATZ</div>
+    </div>
+
+    <div class="display-uhrzeit" id="uhrzeit">--:--:--</div>
+  </header>
+
+  <div class="display-grid">
+
+    <!-- Ressourcen-Liniendiagramm -->
+    <div class="display-panel">
+      <h2>📈 Ressourcenpreise</h2>
+      <div class="chart-wrapper">
+        <canvas id="ressourcenChart"></canvas>
+        <div class="keine-daten" id="keine-ressourcen" style="display:none;">
+          Keine Ressourcen konfiguriert
+        </div>
+      </div>
+    </div>
+
+    <!-- Organisations-Balkendiagramm -->
+    <div class="display-panel">
+      <h2>🌌 Kriminelle Organisationen — Anteile</h2>
+      <div class="chart-wrapper">
+        <canvas id="anteileChart"></canvas>
+      </div>
+    </div>
+
+  </div>
+
+  <script src="js/state.js"></script>
+  <script src="js/display.js"></script>
+</body>
+</html>
