@@ -5,20 +5,19 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Mos Eisley — Marktplatz</title>
   <link rel="stylesheet" href="css/style.css">
-  <!-- Chart.js + date-fns Adapter -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns@3.0.0/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
 </head>
 <body class="display">
 
   <header class="display-header">
-    <div style="text-align:center;min-width:120px">
-      <div style="font-size:1.2rem;color:var(--gold);letter-spacing:2px;">⚡ CREDITS ⚡</div>
+    <div style="text-align:center;min-width:120px;">
+      <div style="font-size:1.1rem;color:var(--akzent);letter-spacing:2px;font-family:var(--font-heading);">⚡ CREDITS ⚡</div>
     </div>
 
-    <div style="text-align:center">
-      <h1>MOS EISLEY</h1>
-      <div class="display-untertitel">GALAKTISCHER MARKTPLATZ</div>
+    <div style="text-align:center;">
+      <h1 id="marktplatz-titel">MOS EISLEY</h1>
+      <div class="display-untertitel" id="marktplatz-untertitel">GALAKTISCHER MARKTPLATZ</div>
     </div>
 
     <div class="display-uhrzeit" id="uhrzeit">--:--:--</div>
@@ -26,7 +25,6 @@
 
   <div class="display-grid">
 
-    <!-- Ressourcen-Liniendiagramm -->
     <div class="display-panel">
       <h2>📈 Ressourcenpreise</h2>
       <div class="chart-wrapper">
@@ -37,7 +35,6 @@
       </div>
     </div>
 
-    <!-- Organisations-Balkendiagramm -->
     <div class="display-panel">
       <h2>🌌 Kriminelle Organisationen — Anteile</h2>
       <div class="chart-wrapper">
@@ -47,7 +44,18 @@
 
   </div>
 
+  <!-- Ereignis-Overlay -->
+  <div id="ereignis-overlay" class="ereignis-overlay">
+    <div class="eo-kopf">
+      <span class="eo-icon" id="eo-icon">ℹ️</span>
+      <span class="eo-typname" id="eo-typname">INFORMATION</span>
+    </div>
+    <div class="eo-titel" id="eo-titel"></div>
+    <div class="eo-text"  id="eo-text"></div>
+  </div>
+
   <script src="js/state.js"></script>
+  <script src="js/themes.js"></script>
   <script src="js/display.js"></script>
 </body>
 </html>

@@ -10,17 +10,15 @@ const bildCache = {};
 
 document.addEventListener('DOMContentLoaded', () => {
   ladeState();
+  themaAnwenden(getState());
   erstelleAnteileChart();
   erstelleRessourcenChart();
   renderAlles(getState());
 
-  beiStateUpdate(state => {
-    renderAlles(state);
-  });
+  beiStateUpdate(state => renderAlles(state));
 
   setInterval(() => {
-    const state = getState();
-    renderAlles(state);
+    renderAlles(getState());
   }, 1000);
 
   setInterval(updateUhrzeit, 1000);
@@ -30,6 +28,37 @@ document.addEventListener('DOMContentLoaded', () => {
 function updateUhrzeit() {
   const el = document.getElementById('uhrzeit');
   if (el) el.textContent = new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+}
+
+// ── Thema & Titel ─────────────────────────────────────────────────
+
+function updateDisplayTitel(state) {
+  const themaId = state.thema || 'starwars';
+  const thema = THEMEN[themaId] || THEMEN.starwars;
+  const titelEl = document.getElementById('marktplatz-titel');
+  const untertitelEl = document.getElementById('marktplatz-untertitel');
+  if (titelEl) titelEl.textContent = thema.marktplatzTitel;
+  if (untertitelEl) untertitelEl.textContent = thema.untertitel;
+}
+
+// ── Ereignis-Overlay ──────────────────────────────────────────────
+
+function overlayAktualisieren(state) {
+  const overlay = document.getElementById('ereignis-overlay');
+  if (!overlay) return;
+
+  const aktiv = (state.ereignisse || []).find(e => e.aktiv);
+
+  if (aktiv) {
+    const info = EREIGNIS_TYPEN[aktiv.typ] || EREIGNIS_TYPEN.info;
+    document.getElementById('eo-icon').textContent   = info.icon;
+    document.getElementById('eo-typname').textContent = info.label;
+    document.getElementById('eo-titel').textContent  = aktiv.titel;
+    document.getElementById('eo-text').textContent   = aktiv.text;
+    overlay.className = `ereignis-overlay sichtbar ${aktiv.typ}`;
+  } else {
+    overlay.className = 'ereignis-overlay';
+  }
 }
 
 // ── Charts erstellen ─────────────────────────────────────────────
@@ -60,9 +89,7 @@ function erstelleRessourcenChart() {
         },
       },
       plugins: {
-        legend: {
-          labels: { color: '#e0e0f0', font: { family: 'Exo 2', size: 11 }, boxWidth: 14, padding: 12 },
-        },
+        legend: { labels: { color: '#e0e0f0', font: { family: 'Exo 2', size: 11 }, boxWidth: 14, padding: 12 } },
         tooltip: {
           backgroundColor: '#0f0f1e',
           borderColor: '#222244',
@@ -96,27 +123,22 @@ const bilderPlugin = {
       const aktWert = Math.round(berechneWert(org, jetzt));
       const bildGroesse = Math.min(bar.width * 0.85, 52);
 
-      // Bild über dem Balken
       if (org.bild) {
-        // Bild aus Cache laden oder neu erstellen
         if (!bildCache[org.id] || bildCache[org.id]._src !== org.bild) {
           const img = new Image();
           img.src = org.bild;
           img._src = org.bild;
-          img.onload = () => { if (anteileChart) anteileChart.draw(); };
+          img.onload = () => { if (anteileChart) anteileChart.update('none'); };
           bildCache[org.id] = img;
         }
         const img = bildCache[org.id];
         if (img?.complete && img.naturalWidth > 0) {
-          const bx = bar.x - bildGroesse / 2;
-          const by = bar.y - bildGroesse - 10;
-          ctx.drawImage(img, bx, by, bildGroesse, bildGroesse);
+          ctx.drawImage(img, bar.x - bildGroesse / 2, bar.y - bildGroesse - 10, bildGroesse, bildGroesse);
         }
       }
 
-      // Wert-Label über dem Balken (unterhalb des Bildes)
       ctx.fillStyle = '#FFD700';
-      ctx.font = `bold 11px Orbitron, sans-serif`;
+      ctx.font = 'bold 11px Orbitron, sans-serif';
       ctx.textAlign = 'center';
       const labelY = bar.y - (org.bild && bildCache[org.id]?.complete ? bildGroesse + 14 : 6);
       ctx.fillText(aktWert + ' Cr', bar.x, labelY);
@@ -157,9 +179,7 @@ function erstelleAnteileChart() {
           borderWidth: 1,
           titleColor: '#FFD700',
           bodyColor: '#e0e0f0',
-          callbacks: {
-            label: ctx => ` Anteilswert: ${Math.round(ctx.parsed.y)} Cr`,
-          },
+          callbacks: { label: ctx => ` Anteilswert: ${Math.round(ctx.parsed.y)} Cr` },
         },
       },
     },
@@ -170,8 +190,11 @@ function erstelleAnteileChart() {
 // ── Render ───────────────────────────────────────────────────────
 
 function renderAlles(state) {
+  themaAnwenden(state);
+  updateDisplayTitel(state);
   renderRessourcenChart(state);
   renderAnteileChart(state);
+  overlayAktualisieren(state);
 }
 
 function renderRessourcenChart(state) {
@@ -201,7 +224,6 @@ function renderRessourcenChart(state) {
       .filter(p => p.zeit >= grenze)
       .map(p => ({ x: p.zeit, y: p.wert }));
 
-    // Aktuellen Wert ans Ende hängen wenn nötig
     if (!punkte.length || punkte[punkte.length - 1].x < jetzt - 5000) {
       punkte.push(aktPunkt);
     }
@@ -224,14 +246,11 @@ function renderRessourcenChart(state) {
 
 function renderAnteileChart(state) {
   if (!anteileChart) return;
-
   const jetzt = Date.now();
   const ds = anteileChart.data.datasets[0];
-
   anteileChart.data.labels = state.organisationen.map(o => o.name);
   ds.data = state.organisationen.map(o => Math.round(berechneWert(o, jetzt)));
   ds.backgroundColor = state.organisationen.map(o => o.farbe + 'bb');
   ds.borderColor = state.organisationen.map(o => o.farbe);
-
   anteileChart.update('none');
 }

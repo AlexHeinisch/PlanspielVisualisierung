@@ -9,13 +9,14 @@
 <body class="control">
 
   <header class="control-header">
-    <h1>⚙ SPIELLEITER-STEUERUNG — MOS EISLEY</h1>
-    <a href="display.html" target="_blank" class="display-link">📺 Anzeigescreen öffnen ↗</a>
+    <h1>⚙ SPIELLEITER-STEUERUNG</h1>
+    <a href="display.html" target="_blank" class="display-link">📺 Anzeigescreen ↗</a>
   </header>
 
   <nav class="tabs">
     <button class="tab-btn" data-tab="ressourcen">Ressourcen</button>
     <button class="tab-btn" data-tab="organisationen">Kriminelle Org.</button>
+    <button class="tab-btn" data-tab="ereignisse">Ereignisse</button>
     <button class="tab-btn" data-tab="einstellungen">Einstellungen</button>
   </nav>
 
@@ -24,7 +25,6 @@
 
     <div id="ressourcen-liste"></div>
 
-    <!-- Neue Ressource hinzufügen -->
     <div class="neu-box">
       <div class="neu-box-titel">+ NEUE RESSOURCE</div>
       <div class="zeile">
@@ -50,12 +50,58 @@
 
   </div>
 
+  <!-- ── Tab: Ereignisse ─────────────────────────────────────── -->
+  <div class="tab-inhalt" id="tab-ereignisse">
+
+    <!-- Liste vorhandener Ereignisse -->
+    <div id="ereignis-liste"></div>
+
+    <!-- Neues Ereignis anlegen -->
+    <div class="neu-box" style="margin-top:8px;">
+      <div class="neu-box-titel">+ NEUES EREIGNIS</div>
+
+      <div class="zeile">
+        <label>Typ:</label>
+        <div class="ereignis-typ-auswahl">
+          <button class="btn ereignis-typ-btn aktiv" data-typ="info"    onclick="ereignisTypWaehlen('info')">ℹ️ Info</button>
+          <button class="btn ereignis-typ-btn"       data-typ="warnung" onclick="ereignisTypWaehlen('warnung')">⚠️ Warnung</button>
+          <button class="btn ereignis-typ-btn"       data-typ="fehler"  onclick="ereignisTypWaehlen('fehler')">⛔ Krise</button>
+          <button class="btn ereignis-typ-btn"       data-typ="erfolg"  onclick="ereignisTypWaehlen('erfolg')">✅ Erfolg</button>
+        </div>
+      </div>
+
+      <div class="zeile">
+        <label>Titel:</label>
+        <input type="text" id="ereignis-neu-titel" placeholder="z.B. Imperiale Blockade" style="flex:1;">
+      </div>
+
+      <div class="zeile" style="align-items:flex-start;">
+        <label style="margin-top:5px;">Text:</label>
+        <textarea id="ereignis-neu-text" rows="2" placeholder="Beschreibung des Ereignisses …" style="flex:1;"></textarea>
+      </div>
+
+      <div class="zeile" style="margin-bottom:0;">
+        <button class="btn btn-gruen" onclick="ereignisHinzufuegenUI()">Ereignis anlegen</button>
+      </div>
+    </div>
+
+  </div>
+
   <!-- ── Tab: Einstellungen ──────────────────────────────────── -->
   <div class="tab-inhalt" id="tab-einstellungen">
 
+    <!-- Thema-Auswahl -->
     <div class="karte">
-      <div class="einst-section-titel">DIAGRAMM-EINSTELLUNGEN</div>
+      <div class="einst-section-titel">🎨 THEMA / BRANDING</div>
+      <div style="color:var(--text-dim);font-size:0.8rem;margin-bottom:4px;">
+        Das Thema ändert Farben, Schriften und den Titel des Anzeigeschirms.
+      </div>
+      <div class="thema-raster" id="thema-raster"></div>
+    </div>
 
+    <!-- Diagramm -->
+    <div class="karte" style="margin-top:10px;">
+      <div class="einst-section-titel">DIAGRAMM-EINSTELLUNGEN</div>
       <div class="einst-zeile">
         <label>Angezeigter Zeitraum im Ressourcendiagramm:</label>
         <input type="number" id="diagramm-fenster" value="60" min="1" max="480" style="width:75px;">
@@ -64,31 +110,31 @@
       </div>
     </div>
 
+    <!-- Spielstand -->
     <div class="karte" style="margin-top:10px;">
       <div class="einst-section-titel">SPIELSTAND</div>
-
       <div class="einst-zeile">
-        <label>Alle Daten zurücksetzen (Ressourcen, Verläufe, laufende Übergänge).<br>
-          <span style="color:var(--text-dim);font-size:0.78rem;">Organisationen werden auf Standardwerte zurückgesetzt.</span>
-        </label>
+        <label>Alle Daten zurücksetzen (Ressourcen, Verläufe, Übergänge, Ereignisse).</label>
         <button class="btn btn-rot" onclick="spielstandReset()">Zurücksetzen</button>
       </div>
     </div>
 
+    <!-- Links -->
     <div class="karte" style="margin-top:10px;">
       <div class="einst-section-titel">LINKS</div>
       <div style="display:flex;gap:10px;flex-wrap:wrap;">
-        <a href="display.html" target="_blank" class="btn btn-blau">📺 Anzeigescreen</a>
+        <a href="display.html" target="_blank" class="btn btn-blau">📺 Anzeigescreen öffnen</a>
       </div>
-      <div style="margin-top:12px;color:var(--text-dim);font-size:0.78rem;line-height:1.6;">
-        Beide Fenster können gleichzeitig auf demselben Gerät geöffnet sein.<br>
-        Änderungen werden automatisch in Echtzeit übertragen.
+      <div style="margin-top:10px;color:var(--text-dim);font-size:0.78rem;line-height:1.7;">
+        Beide Fenster müssen auf demselben Gerät im selben Browser geöffnet sein.<br>
+        Änderungen werden automatisch in Echtzeit synchronisiert (BroadcastChannel).
       </div>
     </div>
 
   </div>
 
   <script src="js/state.js"></script>
+  <script src="js/themes.js"></script>
   <script src="js/control.js"></script>
 </body>
 </html>

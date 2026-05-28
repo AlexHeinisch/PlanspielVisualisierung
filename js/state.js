@@ -5,16 +5,18 @@ const STORAGE_KEY = 'planspiel_state_v1';
 const VERLAUF_INTERVALL_MS = 30 * 1000;
 
 const STANDARD_ORGANISATIONEN = [
-  { id: 'hutt',         name: 'Hutt-Kartell',    basisWert: 500, farbe: '#c17a30', bild: null, verlauf: [], uebergang: null },
-  { id: 'schwarze',     name: 'Schwarze Sonne',   basisWert: 400, farbe: '#9b2335', bild: null, verlauf: [], uebergang: null },
-  { id: 'crimson',      name: 'Crimson Dawn',     basisWert: 450, farbe: '#DC143C', bild: null, verlauf: [], uebergang: null },
-  { id: 'pyke',         name: 'Pyke-Syndikat',    basisWert: 350, farbe: '#5b6fa8', bild: null, verlauf: [], uebergang: null },
+  { id: 'hutt',     name: 'Hutt-Kartell',  basisWert: 500, farbe: '#c17a30', bild: null, verlauf: [], uebergang: null },
+  { id: 'schwarze', name: 'Schwarze Sonne', basisWert: 400, farbe: '#9b2335', bild: null, verlauf: [], uebergang: null },
+  { id: 'crimson',  name: 'Crimson Dawn',   basisWert: 450, farbe: '#DC143C', bild: null, verlauf: [], uebergang: null },
+  { id: 'pyke',     name: 'Pyke-Syndikat',  basisWert: 350, farbe: '#5b6fa8', bild: null, verlauf: [], uebergang: null },
 ];
 
 const STANDARD_STATE = () => ({
   ressourcen: [],
   organisationen: STANDARD_ORGANISATIONEN.map(o => ({ ...o, verlauf: [{ zeit: Date.now(), wert: o.basisWert }] })),
   diagrammFenster: 60,
+  thema: 'starwars',
+  ereignisse: [],
 });
 
 let _state = null;
@@ -25,7 +27,13 @@ let _letzterVerlauf = 0;
 function ladeState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) { _state = JSON.parse(raw); return; }
+    if (raw) {
+      _state = JSON.parse(raw);
+      // Migration: neue Felder sicherstellen
+      if (!_state.thema) _state.thema = 'starwars';
+      if (!_state.ereignisse) _state.ereignisse = [];
+      return;
+    }
   } catch (e) { /* ignore */ }
   _state = STANDARD_STATE();
 }
@@ -58,7 +66,6 @@ function berechneWert(item, jetzt = Date.now()) {
 }
 
 // ── Abgeschlossene Übergänge bereinigen ─────────────────────────
-// Gibt true zurück wenn etwas geändert wurde
 
 function bereinigUebergaenge(state) {
   const jetzt = Date.now();
@@ -75,13 +82,12 @@ function bereinigUebergaenge(state) {
 }
 
 // ── Verlauf aufzeichnen ─────────────────────────────────────────
-// Gibt true zurück wenn ein Eintrag gespeichert wurde
 
 function aufzeichnenVerlauf(state) {
   const jetzt = Date.now();
   if (jetzt - _letzterVerlauf < VERLAUF_INTERVALL_MS) return false;
   _letzterVerlauf = jetzt;
-  const grenze = jetzt - 6 * 60 * 60 * 1000; // 6h behalten
+  const grenze = jetzt - 6 * 60 * 60 * 1000;
   [...state.ressourcen, ...state.organisationen].forEach(item => {
     const wert = Math.round(berechneWert(item, jetzt));
     item.verlauf.push({ zeit: jetzt, wert });
@@ -161,6 +167,32 @@ function organisationAktualisieren(id, aenderungen) {
   });
 }
 
+// ── Thema ───────────────────────────────────────────────────────
+
+function themaSetzen(themaId) {
+  updateState(s => { s.thema = themaId; });
+}
+
+// ── Ereignisse ──────────────────────────────────────────────────
+
+function ereignisHinzufuegen(titel, text, typ) {
+  updateState(s => {
+    s.ereignisse.push({ id: 'ev_' + Date.now(), titel, text, typ, aktiv: false });
+  });
+}
+
+function ereignisEntfernen(id) {
+  updateState(s => { s.ereignisse = s.ereignisse.filter(e => e.id !== id); });
+}
+
+function ereignisAktivieren(id) {
+  updateState(s => { s.ereignisse.forEach(e => { e.aktiv = e.id === id; }); });
+}
+
+function ereignisDeaktivieren() {
+  updateState(s => { s.ereignisse.forEach(e => { e.aktiv = false; }); });
+}
+
 // ── Einstellungen ───────────────────────────────────────────────
 
 function diagrammFensterSetzen(minuten) {
@@ -188,14 +220,13 @@ function beiStateUpdate(callback) {
 
 function escHtml(str) {
   return String(str ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
 function zeitFormatieren(restSek) {
   restSek = Math.max(0, Math.round(restSek));
-  if (restSek >= 60) return `${Math.floor(restSek / 60)} Min ${restSek % 60} Sek`;
-  return `${restSek} Sek`;
+  return restSek >= 60
+    ? `${Math.floor(restSek / 60)} Min ${restSek % 60} Sek`
+    : `${restSek} Sek`;
 }

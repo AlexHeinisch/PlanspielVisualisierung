@@ -1,9 +1,11 @@
 // Control Screen — Steuerscreen Logik
 
 let aktiverTab = 'ressourcen';
+let neuesEreignisTyp = 'info';
 
 document.addEventListener('DOMContentLoaded', () => {
   ladeState();
+  themaAnwenden(getState());
   tabWechseln('ressourcen');
   renderSteuerung(getState());
 
@@ -11,10 +13,11 @@ document.addEventListener('DOMContentLoaded', () => {
     btn.addEventListener('click', () => tabWechseln(btn.dataset.tab));
   });
 
-  // Empfange Änderungen von anderen Tabs
-  beiStateUpdate(state => renderSteuerung(state));
+  beiStateUpdate(state => {
+    themaAnwenden(state);
+    renderSteuerung(state);
+  });
 
-  // Sekunden-Timer: Übergänge bereinigen + Badges/Fortschritt updaten
   setInterval(() => {
     const state = getState();
     const abgeschlossen = bereinigUebergaenge(state);
@@ -25,9 +28,13 @@ document.addEventListener('DOMContentLoaded', () => {
       KANAL.postMessage({ typ: 'STATE_UPDATE', state });
       if (abgeschlossen) { renderSteuerung(state); return; }
     }
-
     schnellUpdate();
   }, 1000);
+
+  // Enter-Taste in Formularfeldern
+  document.getElementById('neue-ressource-name')?.addEventListener('keydown', e => { if (e.key === 'Enter') ressourceHinzufuegenUI(); });
+  document.getElementById('neue-ressource-wert')?.addEventListener('keydown', e => { if (e.key === 'Enter') ressourceHinzufuegenUI(); });
+  document.getElementById('ereignis-neu-titel')?.addEventListener('keydown', e => { if (e.key === 'Enter') ereignisHinzufuegenUI(); });
 });
 
 // ── Tabs ─────────────────────────────────────────────────────────
@@ -43,6 +50,7 @@ function tabWechseln(tab) {
 function renderSteuerung(state) {
   renderRessourcen(state);
   renderOrganisationen(state);
+  renderEreignisse(state);
   renderEinstellungen(state);
 }
 
@@ -51,7 +59,6 @@ function renderSteuerung(state) {
 function renderRessourcen(state) {
   const container = document.getElementById('ressourcen-liste');
   if (!container) return;
-
   container.innerHTML = '';
   if (state.ressourcen.length === 0) {
     container.innerHTML = `<div class="leer-hinweis">Noch keine Ressourcen vorhanden.<br>Füge eine Ressource über das Formular unten hinzu.</div>`;
@@ -73,7 +80,7 @@ function ressourceKarteErstellen(res) {
       <input type="text" class="karte-titel" value="${escHtml(res.name)}"
         onchange="ressourceUmbenennen('${res.id}', this.value)" title="Name bearbeiten">
       <span class="wert-badge" data-badge="${res.id}">${aktWert} Cr</span>
-      <button class="btn btn-rot" onclick="ressourceLoeschen('${res.id}')" title="Ressource löschen">✕</button>
+      <button class="btn btn-rot" onclick="ressourceLoeschen('${res.id}')" title="Löschen">✕</button>
     </div>
     <div class="zeile">
       <label>Direkt setzen:</label>
@@ -126,11 +133,11 @@ function orgKarteErstellen(org) {
           <input type="color" value="${org.farbe}" title="Balkenfarbe"
             onchange="orgAktualisierenUI('${org.id}', {farbe: this.value})">
           <label for="upload-${org.id}" class="btn btn-blau" style="cursor:pointer;font-size:0.72rem;padding:3px 8px;">
-            📁 Bild wählen
+            📁 Bild
           </label>
           <input type="file" id="upload-${org.id}" accept="image/*" style="display:none"
             onchange="bildHochladen('${org.id}', this)">
-          ${org.bild ? `<button class="btn btn-rot" style="font-size:0.72rem;padding:3px 7px;" onclick="bildEntfernen('${org.id}')">✕ Bild</button>` : ''}
+          ${org.bild ? `<button class="btn btn-rot" style="font-size:0.72rem;padding:3px 7px;" onclick="bildEntfernen('${org.id}')">✕</button>` : ''}
         </div>
       </div>
       <span class="wert-badge" data-badge="${org.id}">${aktWert} Cr</span>
@@ -162,18 +169,16 @@ function uebergangHtmlErstellen(item, typ, jetzt) {
   const dauer = u.endZeit - u.startZeit;
   const vergangen = Math.max(0, jetzt - u.startZeit);
   const pct = dauer > 0 ? Math.min(100, (vergangen / dauer) * 100) : 100;
-  const restSek = (u.endZeit - jetzt) / 1000;
   const richtung = u.endWert >= u.startWert ? '▲' : '▼';
-  const diff = Math.abs(u.endWert - u.startWert);
 
   return `
     <div class="uebergang-box" data-fortschritt="${item.id}" data-typ="${typ}">
       <div class="uebergang-zeile">
-        <span>${richtung} ${diff} Cr → ${u.endWert} Cr</span>
+        <span>${richtung} ${Math.abs(u.endWert - u.startWert)} Cr → ${u.endWert} Cr</span>
         <div class="fortschritt-container">
           <div class="fortschritt-balken" style="width:${pct.toFixed(1)}%"></div>
         </div>
-        <span data-restzeit>${zeitFormatieren(restSek)}</span>
+        <span data-restzeit>${zeitFormatieren((u.endZeit - jetzt) / 1000)}</span>
         <button class="btn btn-rot" style="padding:2px 7px;font-size:0.72rem;"
           onclick="uebergangStoppenUI('${item.id}','${typ}')">Stopp</button>
       </div>
@@ -181,29 +186,98 @@ function uebergangHtmlErstellen(item, typ, jetzt) {
   `;
 }
 
+// ── Ereignisse ────────────────────────────────────────────────────
+
+function renderEreignisse(state) {
+  const liste = document.getElementById('ereignis-liste');
+  if (!liste) return;
+
+  const ereignisse = state.ereignisse || [];
+  if (ereignisse.length === 0) {
+    liste.innerHTML = `<div class="leer-hinweis">Noch keine Ereignisse angelegt.<br>Erstelle ein Ereignis im Formular unten.</div>`;
+    return;
+  }
+
+  liste.innerHTML = '';
+  ereignisse.forEach(e => {
+    const info = EREIGNIS_TYPEN[e.typ] || EREIGNIS_TYPEN.info;
+    const div = document.createElement('div');
+    div.className = 'karte ereignis-karte' + (e.aktiv ? ' ereignis-aktiv-karte' : '');
+    div.style.borderLeftColor = info.farbe;
+
+    div.innerHTML = `
+      <div class="karte-header" style="margin-bottom:8px;">
+        <span style="font-size:1.3rem;flex-shrink:0;">${info.icon}</span>
+        <div style="flex:1;min-width:0;">
+          <div style="font-weight:600;font-size:0.92rem;">${escHtml(e.titel)}</div>
+          ${e.text ? `<div style="color:var(--text-dim);font-size:0.78rem;margin-top:2px;">${escHtml(e.text)}</div>` : ''}
+        </div>
+        <span class="ereignis-typ-badge" style="border-color:${info.farbe};color:${info.farbe};">${info.label}</span>
+        ${e.aktiv ? `<span class="ereignis-aktiv-marke">● AKTIV</span>` : ''}
+      </div>
+      <div class="zeile" style="margin-bottom:0;">
+        ${e.aktiv
+          ? `<button class="btn btn-rot" onclick="ereignisAusblendenUI()">⬛ Ausblenden</button>`
+          : `<button class="btn btn-gold" onclick="ereignisAktivierenUI('${e.id}')">▶ Anzeigen</button>`
+        }
+        <button class="btn btn-rot" onclick="ereignisLoeschenUI('${e.id}')">✕ Löschen</button>
+      </div>
+    `;
+    liste.appendChild(div);
+  });
+}
+
 // ── Einstellungen ─────────────────────────────────────────────────
 
 function renderEinstellungen(state) {
   const el = document.getElementById('diagramm-fenster');
   if (el && document.activeElement !== el) el.value = state.diagrammFenster;
+  renderThemaAuswahl(state);
 }
 
-// ── Live-Update (Sekunden-Tick, kein Full-Render) ────────────────
+function renderThemaAuswahl(state) {
+  const container = document.getElementById('thema-raster');
+  if (!container) return;
+  container.innerHTML = '';
+
+  Object.entries(THEMEN).forEach(([id, thema]) => {
+    const istAktiv = (state.thema || 'starwars') === id;
+    const div = document.createElement('div');
+    div.className = 'thema-karte' + (istAktiv ? ' aktiv' : '');
+    div.style.background = thema.vars['--bg-card'];
+
+    const bg  = thema.vars['--bg'];
+    const ak  = thema.vars['--akzent'];
+    const ak2 = thema.vars['--akzent2'];
+
+    div.innerHTML = `
+      <div class="thema-farbbalk">
+        <div style="flex:3;background:${bg}"></div>
+        <div style="flex:1;background:${ak}"></div>
+        <div style="flex:1;background:${ak2}"></div>
+      </div>
+      <div class="thema-karten-name">${thema.name}</div>
+      ${istAktiv ? '<div class="thema-aktiv-label">✓ Aktiv</div>' : ''}
+    `;
+    div.onclick = () => themaWaehlenUI(id);
+    container.appendChild(div);
+  });
+}
+
+// ── Live-Update ──────────────────────────────────────────────────
 
 function schnellUpdate() {
   const jetzt = Date.now();
   const state = getState();
 
-  // Wert-Badges aktualisieren
   document.querySelectorAll('[data-badge]').forEach(el => {
     const id = el.dataset.badge;
     const item = [...state.ressourcen, ...state.organisationen].find(i => i.id === id);
     if (item) el.textContent = Math.round(berechneWert(item, jetzt)) + ' Cr';
   });
 
-  // Fortschrittsbalken aktualisieren
   document.querySelectorAll('[data-fortschritt]').forEach(el => {
-    const id = el.dataset.fortschritt;
+    const id  = el.dataset.fortschritt;
     const typ = el.dataset.typ;
     const liste = typ === 'organisation' ? state.organisationen : state.ressourcen;
     const item = liste.find(i => i.id === id);
@@ -211,12 +285,9 @@ function schnellUpdate() {
 
     const u = item.uebergang;
     const dauer = u.endZeit - u.startZeit;
-    const vergangen = Math.max(0, jetzt - u.startZeit);
-    const pct = dauer > 0 ? Math.min(100, (vergangen / dauer) * 100) : 100;
-
+    const pct = dauer > 0 ? Math.min(100, ((jetzt - u.startZeit) / dauer) * 100) : 100;
     const balken = el.querySelector('.fortschritt-balken');
     if (balken) balken.style.width = pct.toFixed(1) + '%';
-
     const restEl = el.querySelector('[data-restzeit]');
     if (restEl) restEl.textContent = zeitFormatieren((u.endZeit - jetzt) / 1000);
   });
@@ -229,7 +300,7 @@ function ressourceHinzufuegenUI() {
   const wertEl = document.getElementById('neue-ressource-wert');
   const name = nameEl.value.trim();
   const wert = Math.max(0, parseInt(wertEl.value) || 100);
-  if (!name) { nameEl.focus(); nameEl.style.borderBottomColor = 'var(--red)'; return; }
+  if (!name) { nameEl.focus(); nameEl.style.borderBottomColor = 'var(--rot)'; return; }
   nameEl.style.borderBottomColor = '';
   ressourceHinzufuegen(name, wert);
   nameEl.value = '';
@@ -256,8 +327,8 @@ function sanfteAenderungUI(typ, id) {
   const dauerEl = document.getElementById(prefix + 'dauer-' + id);
   const delta = parseInt(deltaEl?.value);
   const dauer = parseFloat(dauerEl?.value);
-  if (isNaN(delta) || delta === 0) { if (deltaEl) { deltaEl.style.borderColor = 'var(--red)'; setTimeout(() => deltaEl.style.borderColor = '', 1500); } return; }
-  if (isNaN(dauer) || dauer <= 0) { if (dauerEl) { dauerEl.style.borderColor = 'var(--red)'; setTimeout(() => dauerEl.style.borderColor = '', 1500); } return; }
+  if (isNaN(delta) || delta === 0) { if (deltaEl) { deltaEl.style.borderColor = 'var(--rot)'; setTimeout(() => deltaEl.style.borderColor = '', 1500); } return; }
+  if (isNaN(dauer) || dauer <= 0) { if (dauerEl) { dauerEl.style.borderColor = 'var(--rot)'; setTimeout(() => dauerEl.style.borderColor = '', 1500); } return; }
   uebergangStarten(typ, id, delta, dauer);
   if (deltaEl) deltaEl.value = '';
   renderSteuerung(getState());
@@ -275,16 +346,9 @@ function orgAktualisierenUI(id, aenderungen) {
 function bildHochladen(orgId, input) {
   const datei = input.files[0];
   if (!datei) return;
-  if (datei.size > 2 * 1024 * 1024) {
-    alert('Bild zu groß (max. 2 MB). Bitte ein kleineres Bild wählen.');
-    input.value = '';
-    return;
-  }
+  if (datei.size > 2 * 1024 * 1024) { alert('Bild zu groß (max. 2 MB).'); input.value = ''; return; }
   const reader = new FileReader();
-  reader.onload = e => {
-    organisationAktualisieren(orgId, { bild: e.target.result });
-    renderOrganisationen(getState());
-  };
+  reader.onload = e => { organisationAktualisieren(orgId, { bild: e.target.result }); renderOrganisationen(getState()); };
   reader.readAsDataURL(datei);
 }
 
@@ -301,15 +365,50 @@ function diagrammFensterAendern() {
 function spielstandReset() {
   if (!confirm('Spielstand wirklich vollständig zurücksetzen?\nAlle Ressourcen, Verläufe und Übergänge werden gelöscht.')) return;
   spielstandZuruecksetzen();
+  themaAnwenden(getState());
   renderSteuerung(getState());
 }
 
-// Enter-Taste im Neue-Ressource-Formular
-document.addEventListener('DOMContentLoaded', () => {
-  document.getElementById('neue-ressource-name')?.addEventListener('keydown', e => {
-    if (e.key === 'Enter') ressourceHinzufuegenUI();
+// ── Thema ─────────────────────────────────────────────────────────
+
+function themaWaehlenUI(themaId) {
+  themaSetzen(themaId);
+  themaAnwenden(getState());
+  renderEinstellungen(getState());
+}
+
+// ── Ereignisse ────────────────────────────────────────────────────
+
+function ereignisTypWaehlen(typ) {
+  neuesEreignisTyp = typ;
+  document.querySelectorAll('.ereignis-typ-btn').forEach(btn => {
+    btn.classList.toggle('aktiv', btn.dataset.typ === typ);
   });
-  document.getElementById('neue-ressource-wert')?.addEventListener('keydown', e => {
-    if (e.key === 'Enter') ressourceHinzufuegenUI();
-  });
-});
+}
+
+function ereignisHinzufuegenUI() {
+  const titelEl = document.getElementById('ereignis-neu-titel');
+  const textEl  = document.getElementById('ereignis-neu-text');
+  const titel = titelEl.value.trim();
+  const text  = textEl.value.trim();
+  if (!titel) { titelEl.focus(); titelEl.style.borderColor = 'var(--rot)'; setTimeout(() => titelEl.style.borderColor = '', 1500); return; }
+  ereignisHinzufuegen(titel, text, neuesEreignisTyp);
+  titelEl.value = '';
+  textEl.value  = '';
+  renderEreignisse(getState());
+}
+
+function ereignisLoeschenUI(id) {
+  ereignisEntfernen(id);
+  renderEreignisse(getState());
+}
+
+function ereignisAktivierenUI(id) {
+  ereignisAktivieren(id);
+  renderEreignisse(getState());
+}
+
+function ereignisAusblendenUI() {
+  ereignisDeaktivieren();
+  renderEreignisse(getState());
+}
