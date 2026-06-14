@@ -1,6 +1,7 @@
-// Planspiel Visualisierung — State Management & BroadcastChannel
+// Planspiel Visualisierung — State Management
+// Synchronisation läuft über die Sync-Schicht (js/sync.js): Server (SSE) wenn
+// verfügbar, sonst BroadcastChannel als lokaler Fallback.
 
-const KANAL = new BroadcastChannel('planspiel_mos_eisley');
 const STORAGE_KEY = 'planspiel_state_v1';
 const VERLAUF_INTERVALL_MS = 30 * 1000;
 
@@ -47,11 +48,16 @@ function getState() {
   return _state;
 }
 
+// Aktuellen State über die Sync-Schicht an alle anderen Fenster senden.
+function publishState() {
+  SyncLayer.publish(_state);
+}
+
 function updateState(fn) {
   if (!_state) ladeState();
   fn(_state);
   speichereState();
-  KANAL.postMessage({ typ: 'STATE_UPDATE', state: _state });
+  publishState();
 }
 
 // ── Wertberechnung (Interpolation) ──────────────────────────────
@@ -202,18 +208,41 @@ function diagrammFensterSetzen(minuten) {
 function spielstandZuruecksetzen() {
   _state = STANDARD_STATE();
   speichereState();
-  KANAL.postMessage({ typ: 'STATE_UPDATE', state: _state });
+  publishState();
 }
 
-// ── Kanal-Listener ──────────────────────────────────────────────
+// ── Sync-Anbindung ──────────────────────────────────────────────
 
+let _appCallbacks = [];
+let _syncInitialisiert = false;
+let _syncModusCallback = null;
+
+// Registriert einen Callback, der bei eingehenden State-Updates (von anderen
+// Fenstern/Geräten) aufgerufen wird. Initialisiert beim ersten Aufruf die
+// Sync-Schicht.
 function beiStateUpdate(callback) {
-  KANAL.addEventListener('message', e => {
-    if (e.data?.typ === 'STATE_UPDATE') {
-      _state = e.data.state;
-      callback(_state);
+  _appCallbacks.push(callback);
+  if (_syncInitialisiert) return;
+  _syncInitialisiert = true;
+
+  SyncLayer.init(
+    (state) => {
+      // Eingehender State von einem anderen Fenster/Gerät
+      _state = state;
+      speichereState();
+      _appCallbacks.forEach(cb => cb(state));
+    },
+    (modus) => {
+      if (_syncModusCallback) _syncModusCallback(modus);
     }
-  });
+  );
+}
+
+// Optionaler Callback, der über den aktiven Sync-Modus informiert
+// ('server' oder 'lokal').
+function beiSyncModus(callback) {
+  _syncModusCallback = callback;
+  if (SyncLayer.modus !== 'init') callback(SyncLayer.modus);
 }
 
 // ── Hilfsfunktionen ─────────────────────────────────────────────

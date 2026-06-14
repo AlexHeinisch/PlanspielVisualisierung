@@ -1,4 +1,5 @@
-@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Exo+2:wght@300;400;600&family=Rajdhani:wght@400;600;700&family=Cinzel:wght@400;600;700&family=Pirata+One&family=Rye&display=swap');
+/* Schriften lokal (offline-fähig) – siehe css/fonts/ */
+@import url('fonts.css');
 
 /* ── CSS-Variablen (Standard = Star Wars, wird per JS überschrieben) ── */
 :root {
@@ -259,6 +260,15 @@ body.control {
   transition: background 0.15s;
 }
 .display-link:hover { background: rgba(79, 195, 247, 0.1); }
+
+.sync-status {
+  font-size: 0.72rem;
+  color: var(--text-dim);
+  letter-spacing: 0.3px;
+  white-space: nowrap;
+}
+.sync-status.server { color: var(--gruen); }
+.sync-status.lokal  { color: var(--akzent2); }
 
 /* Tabs */
 .tabs {

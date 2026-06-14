@@ -10,7 +10,10 @@
 
   <header class="control-header">
     <h1>⚙ SPIELLEITER-STEUERUNG</h1>
-    <a href="display.html" target="_blank" class="display-link">📺 Anzeigescreen ↗</a>
+    <div style="display:flex;align-items:center;gap:12px;">
+      <span id="sync-status" class="sync-status" title="Art der Synchronisation"></span>
+      <a href="display.html" target="_blank" class="display-link">📺 Anzeigescreen ↗</a>
+    </div>
   </header>
 
   <nav class="tabs">
@@ -133,6 +136,7 @@
 
   </div>
 
+  <script src="js/sync.js"></script>
   <script src="js/state.js"></script>
   <script src="js/themes.js"></script>
   <script src="js/control.js"></script>

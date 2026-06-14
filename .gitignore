@@ -1,0 +1,6 @@
+# Vom Server gespeicherter Spielstand (gerätespezifisch)
+state.json
+
+# Node
+node_modules/
+npm-debug.log*

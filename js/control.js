@@ -18,6 +18,18 @@ document.addEventListener('DOMContentLoaded', () => {
     renderSteuerung(state);
   });
 
+  beiSyncModus(modus => {
+    const el = document.getElementById('sync-status');
+    if (!el) return;
+    if (modus === 'server') {
+      el.textContent = '🟢 Server-Sync (geräteübergreifend)';
+      el.className = 'sync-status server';
+    } else {
+      el.textContent = '🔵 Lokaler Sync (nur dieser Browser)';
+      el.className = 'sync-status lokal';
+    }
+  });
+
   setInterval(() => {
     const state = getState();
     const abgeschlossen = bereinigUebergaenge(state);
@@ -25,7 +37,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (abgeschlossen || verlaufGespeichert) {
       speichereState();
-      KANAL.postMessage({ typ: 'STATE_UPDATE', state });
+      publishState();
       if (abgeschlossen) { renderSteuerung(state); return; }
     }
     schnellUpdate();

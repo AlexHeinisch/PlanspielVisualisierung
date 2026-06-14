@@ -1,0 +1,9 @@
+{
+  "name": "planspiel-visualisierung",
+  "version": "1.0.0",
+  "description": "Mos Eisley Marktplatz – Anzeige- und Steuerscreen für das Pfadfinder-Planspiel",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "private": true
+}
