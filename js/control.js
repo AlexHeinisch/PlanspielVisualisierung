@@ -33,12 +33,13 @@ document.addEventListener('DOMContentLoaded', () => {
   setInterval(() => {
     const state = getState();
     const abgeschlossen = bereinigUebergaenge(state);
+    const zufallGestartet = aktualisiereZufallsSchwankungen(state);
     const verlaufGespeichert = aufzeichnenVerlauf(state);
 
-    if (abgeschlossen || verlaufGespeichert) {
+    if (abgeschlossen || zufallGestartet || verlaufGespeichert) {
       speichereState();
       publishState();
-      if (abgeschlossen) { renderSteuerung(state); return; }
+      if (abgeschlossen || zufallGestartet) { renderSteuerung(state); return; }
     }
     schnellUpdate();
   }, 1000);
@@ -108,6 +109,14 @@ function ressourceKarteErstellen(res) {
       <span class="einheit">Min</span>
       <button class="btn btn-blau" onclick="sanfteAenderungUI('ressource','${res.id}')">Starten</button>
     </div>
+    <div class="zeile">
+      <label>Zufällige Schwankung:</label>
+      <input type="number" id="schwankung-breite-${res.id}" value="${res.schwankungsBreite ?? 20}" min="1" style="width:65px;">
+      <span class="einheit">± Cr alle</span>
+      <input type="number" id="schwankung-intervall-${res.id}" value="${res.schwankungsIntervall ?? 2}" min="0.1" step="0.5" style="width:55px;">
+      <span class="einheit">Min</span>
+      <button class="btn ${res.zufallsModus ? 'btn-rot' : 'btn-gruen'}" onclick="zufallsModusUmschaltenUI('ressource','${res.id}')">${res.zufallsModus ? '■ Stoppen' : '▶ Starten'}</button>
+    </div>
     ${uebergangHtmlErstellen(res, 'ressource', jetzt)}
   `;
   return div;
@@ -167,6 +176,14 @@ function orgKarteErstellen(org) {
       <input type="number" id="org-dauer-${org.id}" value="5" min="0.1" step="0.5" style="width:65px;">
       <span class="einheit">Min</span>
       <button class="btn btn-blau" onclick="sanfteAenderungUI('organisation','${org.id}')">Starten</button>
+    </div>
+    <div class="zeile">
+      <label>Zufällige Schwankung:</label>
+      <input type="number" id="org-schwankung-breite-${org.id}" value="${org.schwankungsBreite ?? 20}" min="1" style="width:65px;">
+      <span class="einheit">± Cr alle</span>
+      <input type="number" id="org-schwankung-intervall-${org.id}" value="${org.schwankungsIntervall ?? 2}" min="0.1" step="0.5" style="width:55px;">
+      <span class="einheit">Min</span>
+      <button class="btn ${org.zufallsModus ? 'btn-rot' : 'btn-gruen'}" onclick="zufallsModusUmschaltenUI('organisation','${org.id}')">${org.zufallsModus ? '■ Stoppen' : '▶ Starten'}</button>
     </div>
     ${uebergangHtmlErstellen(org, 'organisation', jetzt)}
   `;
@@ -343,6 +360,19 @@ function sanfteAenderungUI(typ, id) {
   if (isNaN(dauer) || dauer <= 0) { if (dauerEl) { dauerEl.style.borderColor = 'var(--rot)'; setTimeout(() => dauerEl.style.borderColor = '', 1500); } return; }
   uebergangStarten(typ, id, delta, dauer);
   if (deltaEl) deltaEl.value = '';
+  renderSteuerung(getState());
+}
+
+function zufallsModusUmschaltenUI(typ, id) {
+  const prefix = typ === 'ressource' ? '' : 'org-';
+  const liste = typ === 'ressource' ? getState().ressourcen : getState().organisationen;
+  const item = liste.find(r => r.id === id);
+  if (!item) return;
+  const breiteEl = document.getElementById(prefix + 'schwankung-breite-' + id);
+  const intervallEl = document.getElementById(prefix + 'schwankung-intervall-' + id);
+  const breite = Math.max(1, parseInt(breiteEl?.value) || 20);
+  const intervall = Math.max(0.1, parseFloat(intervallEl?.value) || 2);
+  zufallsModusSetzen(typ, id, !item.zufallsModus, breite, intervall);
   renderSteuerung(getState());
 }
 

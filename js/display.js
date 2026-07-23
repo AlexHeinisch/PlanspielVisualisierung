@@ -2,6 +2,20 @@
 
 const LINIENFARBEN = ['#4fc3f7','#FFD700','#22c55e','#f97316','#a78bfa','#f43f5e','#06b6d4','#84cc16'];
 
+// Liest die aktuell aktiven Theme-Farben aus den CSS-Variablen, damit
+// Chart.js-Canvas-Elemente (die kein CSS verstehen) zum gewählten Thema passen.
+function holeThemeFarben() {
+  const cs = getComputedStyle(document.documentElement);
+  const v = (name, fallback) => cs.getPropertyValue(name).trim() || fallback;
+  return {
+    text: v('--text', '#e0e0f0'),
+    textDim: v('--text-dim', '#7777aa'),
+    border: v('--border', '#222244'),
+    bgCard: v('--bg-card', '#0f0f1e'),
+    akzent: v('--akzent', '#FFD700'),
+  };
+}
+
 let ressourcenChart = null;
 let anteileChart = null;
 const bildCache = {};
@@ -65,6 +79,7 @@ function overlayAktualisieren(state) {
 
 function erstelleRessourcenChart() {
   const ctx = document.getElementById('ressourcenChart').getContext('2d');
+  const farben = holeThemeFarben();
   ressourcenChart = new Chart(ctx, {
     type: 'line',
     data: { datasets: [] },
@@ -77,25 +92,25 @@ function erstelleRessourcenChart() {
         x: {
           type: 'time',
           time: { unit: 'minute', displayFormats: { minute: 'HH:mm' } },
-          ticks: { color: '#7777aa', maxTicksLimit: 7, font: { size: 10 } },
-          grid: { color: '#16162a' },
-          border: { color: '#222244' },
+          ticks: { color: farben.textDim, maxTicksLimit: 7, font: { size: 10 } },
+          grid: { color: farben.border },
+          border: { color: farben.border },
         },
         y: {
-          ticks: { color: '#7777aa', callback: v => v + ' Cr', font: { size: 10 } },
-          grid: { color: '#16162a' },
-          border: { color: '#222244' },
+          ticks: { color: farben.textDim, callback: v => v + ' Cr', font: { size: 10 } },
+          grid: { color: farben.border },
+          border: { color: farben.border },
           beginAtZero: false,
         },
       },
       plugins: {
-        legend: { labels: { color: '#e0e0f0', font: { family: 'Exo 2', size: 11 }, boxWidth: 14, padding: 12 } },
+        legend: { display: false },
         tooltip: {
-          backgroundColor: '#0f0f1e',
-          borderColor: '#222244',
+          backgroundColor: farben.bgCard,
+          borderColor: farben.border,
           borderWidth: 1,
-          titleColor: '#FFD700',
-          bodyColor: '#e0e0f0',
+          titleColor: farben.akzent,
+          bodyColor: farben.text,
           callbacks: { label: ctx => ` ${ctx.dataset.label}: ${Math.round(ctx.parsed.y)} Cr` },
         },
       },
@@ -137,7 +152,7 @@ const bilderPlugin = {
         }
       }
 
-      ctx.fillStyle = '#FFD700';
+      ctx.fillStyle = holeThemeFarben().akzent;
       ctx.font = 'bold 11px Orbitron, sans-serif';
       ctx.textAlign = 'center';
       const labelY = bar.y - (org.bild && bildCache[org.id]?.complete ? bildGroesse + 14 : 6);
@@ -150,6 +165,7 @@ const bilderPlugin = {
 
 function erstelleAnteileChart() {
   const ctx = document.getElementById('anteileChart').getContext('2d');
+  const farben = holeThemeFarben();
   anteileChart = new Chart(ctx, {
     type: 'bar',
     data: { labels: [], datasets: [{ data: [], backgroundColor: [], borderColor: [], borderWidth: 2, borderRadius: 4 }] },
@@ -160,25 +176,25 @@ function erstelleAnteileChart() {
       layout: { padding: { top: 75 } },
       scales: {
         x: {
-          ticks: { color: '#e0e0f0', font: { family: 'Orbitron', size: 9 }, maxRotation: 0 },
+          ticks: { color: farben.text, font: { family: 'Orbitron', size: 9 }, maxRotation: 0 },
           grid: { display: false },
-          border: { color: '#222244' },
+          border: { color: farben.border },
         },
         y: {
-          ticks: { color: '#7777aa', callback: v => v + ' Cr', font: { size: 10 } },
-          grid: { color: '#16162a' },
-          border: { color: '#222244' },
+          ticks: { color: farben.textDim, callback: v => v + ' Cr', font: { size: 10 } },
+          grid: { color: farben.border },
+          border: { color: farben.border },
           beginAtZero: true,
         },
       },
       plugins: {
         legend: { display: false },
         tooltip: {
-          backgroundColor: '#0f0f1e',
-          borderColor: '#222244',
+          backgroundColor: farben.bgCard,
+          borderColor: farben.border,
           borderWidth: 1,
-          titleColor: '#FFD700',
-          bodyColor: '#e0e0f0',
+          titleColor: farben.akzent,
+          bodyColor: farben.text,
           callbacks: { label: ctx => ` Anteilswert: ${Math.round(ctx.parsed.y)} Cr` },
         },
       },
@@ -192,13 +208,73 @@ function erstelleAnteileChart() {
 function renderAlles(state) {
   themaAnwenden(state);
   updateDisplayTitel(state);
+  renderPreisListe(state);
   renderRessourcenChart(state);
   renderAnteileChart(state);
   overlayAktualisieren(state);
 }
 
+function renderPreisListe(state) {
+  const container = document.getElementById('preise-liste');
+  if (!container) return;
+  container.innerHTML = '';
+
+  if (state.ressourcen.length === 0) {
+    const hinweis = document.createElement('div');
+    hinweis.className = 'keine-daten';
+    hinweis.textContent = 'Keine Ressourcen konfiguriert';
+    container.appendChild(hinweis);
+    return;
+  }
+
+  const jetzt = Date.now();
+  state.ressourcen.forEach((res, i) => {
+    const farbe = LINIENFARBEN[i % LINIENFARBEN.length];
+    const wert = Math.floor(berechneWert(res, jetzt));
+
+    const zeile = document.createElement('div');
+    zeile.className = 'preis-zeile';
+
+    const kopf = document.createElement('div');
+    kopf.className = 'preis-kopf';
+
+    const punkt = document.createElement('span');
+    punkt.className = 'preis-punkt';
+    punkt.style.background = farbe;
+
+    const name = document.createElement('span');
+    name.className = 'preis-name';
+    name.textContent = res.name;
+
+    kopf.append(punkt, name);
+
+    const wertEl = document.createElement('span');
+    wertEl.className = 'preis-wert';
+    wertEl.textContent = `${wert} Cr`;
+
+    zeile.append(kopf, wertEl);
+    container.appendChild(zeile);
+  });
+}
+
+function chartThemeAktualisieren(chart, farben, xTickFarbe) {
+  const o = chart.options;
+  o.scales.x.ticks.color = xTickFarbe || farben.textDim;
+  o.scales.x.grid.color = farben.border;
+  o.scales.x.border.color = farben.border;
+  o.scales.y.ticks.color = farben.textDim;
+  o.scales.y.grid.color = farben.border;
+  o.scales.y.border.color = farben.border;
+  if (o.plugins.legend.labels) o.plugins.legend.labels.color = farben.text;
+  o.plugins.tooltip.backgroundColor = farben.bgCard;
+  o.plugins.tooltip.borderColor = farben.border;
+  o.plugins.tooltip.titleColor = farben.akzent;
+  o.plugins.tooltip.bodyColor = farben.text;
+}
+
 function renderRessourcenChart(state) {
   if (!ressourcenChart) return;
+  chartThemeAktualisieren(ressourcenChart, holeThemeFarben());
 
   const keineRessEl = document.getElementById('keine-ressourcen');
   if (state.ressourcen.length === 0) {
@@ -246,6 +322,8 @@ function renderRessourcenChart(state) {
 
 function renderAnteileChart(state) {
   if (!anteileChart) return;
+  const farben = holeThemeFarben();
+  chartThemeAktualisieren(anteileChart, farben, farben.text);
   const jetzt = Date.now();
   const ds = anteileChart.data.datasets[0];
   anteileChart.data.labels = state.organisationen.map(o => o.name);

@@ -6,10 +6,10 @@ const STORAGE_KEY = 'planspiel_state_v1';
 const VERLAUF_INTERVALL_MS = 30 * 1000;
 
 const STANDARD_ORGANISATIONEN = [
-  { id: 'hutt',     name: 'Hutt-Kartell',  basisWert: 500, farbe: '#c17a30', bild: null, verlauf: [], uebergang: null },
-  { id: 'schwarze', name: 'Schwarze Sonne', basisWert: 400, farbe: '#9b2335', bild: null, verlauf: [], uebergang: null },
-  { id: 'crimson',  name: 'Crimson Dawn',   basisWert: 450, farbe: '#DC143C', bild: null, verlauf: [], uebergang: null },
-  { id: 'pyke',     name: 'Pyke-Syndikat',  basisWert: 350, farbe: '#5b6fa8', bild: null, verlauf: [], uebergang: null },
+  { id: 'hutt',     name: 'Hutt-Kartell',  basisWert: 500, farbe: '#c17a30', bild: null, verlauf: [], uebergang: null, zufallsModus: false, schwankungsBreite: 20, schwankungsIntervall: 2 },
+  { id: 'schwarze', name: 'Schwarze Sonne', basisWert: 400, farbe: '#9b2335', bild: null, verlauf: [], uebergang: null, zufallsModus: false, schwankungsBreite: 20, schwankungsIntervall: 2 },
+  { id: 'crimson',  name: 'Crimson Dawn',   basisWert: 450, farbe: '#DC143C', bild: null, verlauf: [], uebergang: null, zufallsModus: false, schwankungsBreite: 20, schwankungsIntervall: 2 },
+  { id: 'pyke',     name: 'Pyke-Syndikat',  basisWert: 350, farbe: '#5b6fa8', bild: null, verlauf: [], uebergang: null, zufallsModus: false, schwankungsBreite: 20, schwankungsIntervall: 2 },
 ];
 
 const STANDARD_STATE = () => ({
@@ -33,6 +33,11 @@ function ladeState() {
       // Migration: neue Felder sicherstellen
       if (!_state.thema) _state.thema = 'starwars';
       if (!_state.ereignisse) _state.ereignisse = [];
+      [...(_state.ressourcen || []), ...(_state.organisationen || [])].forEach(r => {
+        if (r.zufallsModus === undefined) r.zufallsModus = false;
+        if (r.schwankungsBreite === undefined) r.schwankungsBreite = 20;
+        if (r.schwankungsIntervall === undefined) r.schwankungsIntervall = 2;
+      });
       return;
     }
   } catch (e) { /* ignore */ }
@@ -112,6 +117,9 @@ function ressourceHinzufuegen(name, startWert) {
       basisWert: startWert,
       verlauf: [{ zeit: Date.now(), wert: startWert }],
       uebergang: null,
+      zufallsModus: false,
+      schwankungsBreite: 20,
+      schwankungsIntervall: 2,
     });
   });
 }
@@ -162,6 +170,42 @@ function uebergangAbbrechen(typ, id) {
     item.basisWert = Math.round(berechneWert(item, Date.now()));
     item.uebergang = null;
   });
+}
+
+// ── Zufällige Schwankung ─────────────────────────────────────────
+// Alternative zur "Sanften Änderung": statt eines einzelnen Übergangs
+// zu einem Zielwert, reiht sich hier fortlaufend ein neuer, zufällig
+// gerichteter Übergang an den vorherigen an, solange der Modus aktiv ist.
+
+function zufallsModusSetzen(typ, id, aktiv, schwankungsBreite, schwankungsIntervall) {
+  updateState(s => {
+    const liste = typ === 'ressource' ? s.ressourcen : s.organisationen;
+    const r = liste.find(r => r.id === id);
+    if (!r) return;
+    r.zufallsModus = aktiv;
+    if (schwankungsBreite != null) r.schwankungsBreite = schwankungsBreite;
+    if (schwankungsIntervall != null) r.schwankungsIntervall = schwankungsIntervall;
+    if (!aktiv && r.uebergang) {
+      r.basisWert = Math.round(berechneWert(r, Date.now()));
+      r.uebergang = null;
+    }
+  });
+}
+
+function aktualisiereZufallsSchwankungen(state) {
+  const jetzt = Date.now();
+  let geaendert = false;
+  [...state.ressourcen, ...state.organisationen].forEach(item => {
+    if (!item.zufallsModus || item.uebergang) return;
+    const breite = item.schwankungsBreite || 20;
+    const intervallMin = item.schwankungsIntervall || 2;
+    const delta = Math.round((Math.random() * 2 - 1) * breite);
+    const startWert = item.basisWert;
+    const endWert = Math.max(0, startWert + delta);
+    item.uebergang = { startWert, endWert, startZeit: jetzt, endZeit: jetzt + intervallMin * 60000 };
+    geaendert = true;
+  });
+  return geaendert;
 }
 
 // ── Organisationen ──────────────────────────────────────────────
