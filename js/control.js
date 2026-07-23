@@ -261,6 +261,8 @@ function renderEreignisse(state) {
 function renderEinstellungen(state) {
   const el = document.getElementById('diagramm-fenster');
   if (el && document.activeElement !== el) el.value = state.diagrammFenster;
+  const verlaufEl = document.getElementById('verlauf-intervall');
+  if (verlaufEl && document.activeElement !== verlaufEl) verlaufEl.value = state.verlaufIntervallSek;
   renderThemaAuswahl(state);
 }
 
@@ -404,11 +406,44 @@ function diagrammFensterAendern() {
   if (!isNaN(val) && val >= 1) diagrammFensterSetzen(val);
 }
 
+function verlaufIntervallAendernUI() {
+  const val = parseInt(document.getElementById('verlauf-intervall')?.value);
+  if (!isNaN(val) && val >= 5) verlaufIntervallSetzen(val);
+}
+
 function spielstandReset() {
   if (!confirm('Spielstand wirklich vollständig zurücksetzen?\nAlle Ressourcen, Verläufe und Übergänge werden gelöscht.')) return;
   spielstandZuruecksetzen();
   themaAnwenden(getState());
   renderSteuerung(getState());
+}
+
+function spielstandExportierenUI() {
+  const daten = spielstandExportieren();
+  const blob = new Blob([JSON.stringify(daten, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `planspiel-vorlage-${new Date().toISOString().slice(0, 10)}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function spielstandImportierenUI(input) {
+  const datei = input.files[0];
+  if (!datei) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    let vorlage;
+    try { vorlage = JSON.parse(e.target.result); } catch (err) { alert('Ungültige Datei: kein gültiges JSON.'); input.value = ''; return; }
+    if (!vorlage || typeof vorlage !== 'object') { alert('Ungültige Vorlagen-Datei.'); input.value = ''; return; }
+    if (!confirm('Vorlage importieren? Der aktuelle Spielstand (Ressourcen, Verläufe, Übergänge) wird ersetzt.')) { input.value = ''; return; }
+    spielstandImportieren(vorlage);
+    themaAnwenden(getState());
+    renderSteuerung(getState());
+    input.value = '';
+  };
+  reader.readAsText(datei);
 }
 
 // ── Thema ─────────────────────────────────────────────────────────

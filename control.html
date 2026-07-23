@@ -111,11 +111,26 @@
         <span class="einheit">Minuten</span>
         <button class="btn btn-gold" onclick="diagrammFensterAendern()">Übernehmen</button>
       </div>
+      <div class="einst-zeile">
+        <label>Intervall für Preisverlauf-Aufzeichnung:</label>
+        <input type="number" id="verlauf-intervall" value="30" min="5" style="width:75px;">
+        <span class="einheit">Sekunden</span>
+        <button class="btn btn-gold" onclick="verlaufIntervallAendernUI()">Übernehmen</button>
+      </div>
     </div>
 
     <!-- Spielstand -->
     <div class="karte" style="margin-top:10px;">
       <div class="einst-section-titel">SPIELSTAND</div>
+      <div class="einst-zeile">
+        <label>Aktuelle Konfiguration (Ressourcen, Organisationen, Einstellungen) als Vorlage speichern.</label>
+        <button class="btn btn-gold" onclick="spielstandExportierenUI()">Export</button>
+      </div>
+      <div class="einst-zeile">
+        <label>Vorlage aus Datei laden (ersetzt aktuellen Spielstand).</label>
+        <input type="file" accept="application/json" style="display:none;" id="vorlage-datei" onchange="spielstandImportierenUI(this)">
+        <button class="btn btn-blau" onclick="document.getElementById('vorlage-datei').click()">Import</button>
+      </div>
       <div class="einst-zeile">
         <label>Alle Daten zurücksetzen (Ressourcen, Verläufe, Übergänge, Ereignisse).</label>
         <button class="btn btn-rot" onclick="spielstandReset()">Zurücksetzen</button>

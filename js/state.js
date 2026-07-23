@@ -3,7 +3,6 @@
 // verfügbar, sonst BroadcastChannel als lokaler Fallback.
 
 const STORAGE_KEY = 'planspiel_state_v1';
-const VERLAUF_INTERVALL_MS = 30 * 1000;
 
 const STANDARD_ORGANISATIONEN = [
   { id: 'hutt',     name: 'Hutt-Kartell',  basisWert: 500, farbe: '#c17a30', bild: null, verlauf: [], uebergang: null, zufallsModus: false, schwankungsBreite: 20, schwankungsIntervall: 2 },
@@ -16,6 +15,7 @@ const STANDARD_STATE = () => ({
   ressourcen: [],
   organisationen: STANDARD_ORGANISATIONEN.map(o => ({ ...o, verlauf: [{ zeit: Date.now(), wert: o.basisWert }] })),
   diagrammFenster: 60,
+  verlaufIntervallSek: 30,
   thema: 'starwars',
   ereignisse: [],
 });
@@ -33,6 +33,7 @@ function ladeState() {
       // Migration: neue Felder sicherstellen
       if (!_state.thema) _state.thema = 'starwars';
       if (!_state.ereignisse) _state.ereignisse = [];
+      if (!_state.verlaufIntervallSek) _state.verlaufIntervallSek = 30;
       [...(_state.ressourcen || []), ...(_state.organisationen || [])].forEach(r => {
         if (r.zufallsModus === undefined) r.zufallsModus = false;
         if (r.schwankungsBreite === undefined) r.schwankungsBreite = 20;
@@ -96,7 +97,8 @@ function bereinigUebergaenge(state) {
 
 function aufzeichnenVerlauf(state) {
   const jetzt = Date.now();
-  if (jetzt - _letzterVerlauf < VERLAUF_INTERVALL_MS) return false;
+  const intervallMs = (state.verlaufIntervallSek || 30) * 1000;
+  if (jetzt - _letzterVerlauf < intervallMs) return false;
   _letzterVerlauf = jetzt;
   const grenze = jetzt - 6 * 60 * 60 * 1000;
   [...state.ressourcen, ...state.organisationen].forEach(item => {
@@ -249,8 +251,77 @@ function diagrammFensterSetzen(minuten) {
   updateState(s => { s.diagrammFenster = minuten; });
 }
 
+function verlaufIntervallSetzen(sekunden) {
+  updateState(s => { s.verlaufIntervallSek = sekunden; });
+}
+
 function spielstandZuruecksetzen() {
   _state = STANDARD_STATE();
+  speichereState();
+  publishState();
+}
+
+// ── Vorlagen-Export/Import ──────────────────────────────────────
+// Exportiert/importiert nur die "Setup"-Daten (Namen, Startpreise,
+// Farben, Bilder, Einstellungen) — keine Verläufe oder laufenden
+// Übergänge, damit ein Import immer als frischer Spielstand beginnt.
+
+function spielstandExportieren() {
+  const s = getState();
+  return {
+    formatVersion: 1,
+    ressourcen: s.ressourcen.map(r => ({
+      name: r.name, basisWert: r.basisWert,
+      zufallsModus: r.zufallsModus, schwankungsBreite: r.schwankungsBreite, schwankungsIntervall: r.schwankungsIntervall,
+    })),
+    organisationen: s.organisationen.map(o => ({
+      id: o.id, name: o.name, basisWert: o.basisWert, farbe: o.farbe, bild: o.bild,
+      zufallsModus: o.zufallsModus, schwankungsBreite: o.schwankungsBreite, schwankungsIntervall: o.schwankungsIntervall,
+    })),
+    diagrammFenster: s.diagrammFenster,
+    verlaufIntervallSek: s.verlaufIntervallSek,
+    thema: s.thema,
+    ereignisse: s.ereignisse.map(e => ({ titel: e.titel, text: e.text, typ: e.typ })),
+  };
+}
+
+function spielstandImportieren(vorlage) {
+  const jetzt = Date.now();
+  const neu = STANDARD_STATE();
+
+  if (Array.isArray(vorlage.ressourcen)) {
+    neu.ressourcen = vorlage.ressourcen.map(r => ({
+      id: 'r_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+      name: r.name, basisWert: r.basisWert,
+      verlauf: [{ zeit: jetzt, wert: r.basisWert }], uebergang: null,
+      zufallsModus: !!r.zufallsModus, schwankungsBreite: r.schwankungsBreite ?? 20, schwankungsIntervall: r.schwankungsIntervall ?? 2,
+    }));
+  }
+
+  if (Array.isArray(vorlage.organisationen)) {
+    neu.organisationen = neu.organisationen.map(standardOrg => {
+      const importOrg = vorlage.organisationen.find(o => o.id === standardOrg.id);
+      if (!importOrg) return standardOrg;
+      return {
+        ...standardOrg,
+        name: importOrg.name, basisWert: importOrg.basisWert, farbe: importOrg.farbe, bild: importOrg.bild ?? null,
+        verlauf: [{ zeit: jetzt, wert: importOrg.basisWert }], uebergang: null,
+        zufallsModus: !!importOrg.zufallsModus, schwankungsBreite: importOrg.schwankungsBreite ?? 20, schwankungsIntervall: importOrg.schwankungsIntervall ?? 2,
+      };
+    });
+  }
+
+  if (typeof vorlage.diagrammFenster === 'number') neu.diagrammFenster = vorlage.diagrammFenster;
+  if (typeof vorlage.verlaufIntervallSek === 'number') neu.verlaufIntervallSek = vorlage.verlaufIntervallSek;
+  if (typeof vorlage.thema === 'string') neu.thema = vorlage.thema;
+  if (Array.isArray(vorlage.ereignisse)) {
+    neu.ereignisse = vorlage.ereignisse.map(e => ({
+      id: 'ev_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+      titel: e.titel, text: e.text, typ: e.typ, aktiv: false,
+    }));
+  }
+
+  _state = neu;
   speichereState();
   publishState();
 }

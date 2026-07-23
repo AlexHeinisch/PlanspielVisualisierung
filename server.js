@@ -43,7 +43,7 @@ function standardState() {
     { id: 'pyke',     name: 'Pyke-Syndikat',   basisWert: 350, farbe: '#5b6fa8' },
   ].map(o => ({ ...o, bild: null, uebergang: null, verlauf: [{ zeit: jetzt, wert: o.basisWert }] }));
 
-  return { ressourcen: [], organisationen: orgs, diagrammFenster: 60, thema: 'starwars', ereignisse: [] };
+  return { ressourcen: [], organisationen: orgs, diagrammFenster: 60, verlaufIntervallSek: 30, thema: 'starwars', ereignisse: [] };
 }
 
 // ── State laden / speichern ───────────────────────────────────────
